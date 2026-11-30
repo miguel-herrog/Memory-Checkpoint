@@ -16,6 +16,16 @@ public class ProcessManager {
             return 0;
         }
 
+        // Si la app corre dentro de un Flatpak (ej. IntelliJ Flatpak) y el binario es del sistema anfitrión,
+        // delegamos la ejecución al host mediante flatpak-spawn --host.
+        if (isRunningInsideFlatpak() && shouldDelegateToHost(command.get(0)) && isExecutableAvailableLocally("flatpak-spawn")) {
+            List<String> hostCommand = new ArrayList<>();
+            hostCommand.add("flatpak-spawn");
+            hostCommand.add("--host");
+            hostCommand.addAll(command);
+            command = hostCommand;
+        }
+
         long startTime = System.currentTimeMillis();
         ProcessBuilder processBuilder = new ProcessBuilder(command);
         processBuilder.redirectOutput(ProcessBuilder.Redirect.DISCARD);
@@ -61,5 +71,35 @@ public class ProcessManager {
             }
         }
         return tokens;
+    }
+
+    private static boolean isRunningInsideFlatpak() {
+        return new File("/.flatpak-info").exists();
+    }
+
+    private static boolean shouldDelegateToHost(String executable) {
+        // Muchos .desktop lanzan la app con "env VAR=valor binario"; env existe en el sandbox pero el binario real está en el host
+        if ("env".equals(executable) || executable.endsWith("/env")) {
+            return true;
+        }
+        return !isExecutableAvailableLocally(executable);
+    }
+
+    private static boolean isExecutableAvailableLocally(String executable) {
+        if (executable.contains(File.separator)) {
+            File file = new File(executable);
+            return file.exists() && file.canExecute();
+        }
+        String pathEnv = System.getenv("PATH");
+        if (pathEnv == null) {
+            return false;
+        }
+        for (String dir : pathEnv.split(File.pathSeparator)) {
+            File candidate = new File(dir, executable);
+            if (candidate.exists() && candidate.canExecute()) {
+                return true;
+            }
+        }
+        return false;
     }
 }

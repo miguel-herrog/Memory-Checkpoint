@@ -61,6 +61,25 @@ public class GameProfileDAO {
         return false;
     }
 
+    public boolean updateProfile(GameProfile profile) {
+        String sql = "UPDATE game_profiles SET game_name = ?, emulator_executable = ?, local_save_path = ? WHERE id = ?";
+
+        try (Connection conn = DatabaseConnection.getConnection();
+             PreparedStatement pstmt = conn.prepareStatement(sql)) {
+
+            pstmt.setString(1, profile.getGameName());
+            pstmt.setString(2, profile.getEmulatorExecutable());
+            pstmt.setString(3, profile.getLocalSavePath());
+            pstmt.setInt(4, profile.getId());
+
+            return pstmt.executeUpdate() > 0;
+
+        } catch (SQLException e) {
+            System.err.println("[ERROR] No se pudo actualizar el perfil: " + e.getMessage());
+            return false;
+        }
+    }
+
     public boolean deleteProfile(int profileId) {
         String sql = "DELETE FROM game_profiles WHERE id = ?";
 
