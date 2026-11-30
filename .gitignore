@@ -45,6 +45,7 @@ buildNumber.properties
 *.ipr
 out/
 .idea_modules/
+backups/
 
 ### Operating System specific files ###
 # Windows
