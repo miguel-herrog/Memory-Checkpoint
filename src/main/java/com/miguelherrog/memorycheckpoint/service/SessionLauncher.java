@@ -57,30 +57,35 @@ public class SessionLauncher {
             System.out.println("[INFO] Hash final: " + finalHash);
 
             if (!initialHash.equals(finalHash)) {
-                System.out.println("[DETECTADO] El archivo de guardado ha cambiado. Creando backup...");
+                SaveSnapshotDAO snapshotDAO = new SaveSnapshotDAO();
 
-                String originalName = saveFile.getName();
-                int dotIndex = originalName.lastIndexOf('.');
-                String baseName = (dotIndex > 0) ? originalName.substring(0, dotIndex) : originalName;
-                String extension = (dotIndex > 0) ? originalName.substring(dotIndex) : "";
-
-                String backupFileName = baseName + "_" + System.currentTimeMillis() + extension;
-                Path backupPath = gameBackupDir.resolve(backupFileName);
-
-                Files.copy(saveFile.toPath(), backupPath, StandardCopyOption.REPLACE_EXISTING);
-
-                long fileSizeBytes = Files.size(backupPath);
-                SaveSnapshot snapshot = new SaveSnapshot(profileId, finalHash, fileSizeBytes, backupPath.toString());
-
-                if (new SaveSnapshotDAO().insertSnapshot(snapshot)) {
-                    System.out.println("[ÉXITO] Backup guardado en: " + backupPath);
+                if (snapshotDAO.existsByGameAndHash(profileId, finalHash)) {
+                    System.out.println("[INFO] Esta versión exacta de la partida (SHA-256) ya existe en el historial. No se duplica el backup.");
                 } else {
-                    System.err.println("[ERROR] Fallo al registrar el snapshot en BD.");
+                    System.out.println("[DETECTADO] El archivo de guardado ha cambiado. Creando backup...");
+
+                    String originalName = saveFile.getName();
+                    int dotIndex = originalName.lastIndexOf('.');
+                    String baseName = (dotIndex > 0) ? originalName.substring(0, dotIndex) : originalName;
+                    String extension = (dotIndex > 0) ? originalName.substring(dotIndex) : "";
+
+                    String backupFileName = baseName + "_" + System.currentTimeMillis() + extension;
+                    Path backupPath = gameBackupDir.resolve(backupFileName);
+
+                    Files.copy(saveFile.toPath(), backupPath, StandardCopyOption.REPLACE_EXISTING);
+
+                    long fileSizeBytes = Files.size(backupPath);
+                    SaveSnapshot snapshot = new SaveSnapshot(profileId, finalHash, fileSizeBytes, backupPath.toString());
+
+                    if (snapshotDAO.insertSnapshot(snapshot)) {
+                        System.out.println("[ÉXITO] Backup guardado en: " + backupPath);
+                    } else {
+                        System.err.println("[ERROR] Fallo al registrar el snapshot en BD.");
+                    }
                 }
             } else {
                 System.out.println("[INFO] No se detectaron cambios en la partida.");
             }
-
         } catch (IOException e) {
             System.err.println("[ERROR] Problema con los archivos: " + e.getMessage());
         }
